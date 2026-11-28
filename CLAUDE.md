@@ -61,6 +61,11 @@ Others exist (`Action`, `Agent`, `Collection`, `Map`, `TypeAPI`, `TypeSchema`); 
 
 Never hardcode a connection name such as `'App'`; always let the user choose it with `#[Connection]`.
 
+**Each attribute class can only be used once per action** (they are not repeatable, PHPStan reports an error and
+PHP throws at runtime). So an action has at most one `#[Connection]`, one `#[Input]`, one `#[TextArea]` and so on. If
+more values are needed, combine them in one field (i.e. `Airtable-CreateRecord` takes `<base id>/<table>`) or read
+them from the request payload.
+
 ## Connections
 
 Provider connections come from the adapter in `..\fusio-adapter\fusio-adapter-sdkfabric` (package
@@ -72,13 +77,18 @@ connection's `getConnection()` returns a typed SDK client:
 | `SDK-Airtable` | `SdkFabric\Airtable\Client` |
 | `SDK-Discord` | `SdkFabric\Discord\Client` |
 | `SDK-Notion` | `SdkFabric\Notion\Client` |
-| `SDK-OpenAI` | `SdkFabric\OpenAI\Client` |
+| `SDK-OpenAI` | `SdkFabric\Openai\Client` |
 | `SDK-Twitter` | `SdkFabric\Twitter\Client` |
 | `SDK-Slack` | `SdkFabric\Slack\Client` |
 | `SDK-Twilio` | `SdkFabric\Twilio\Client` |
 | `SDK-Starwars` | `SdkFabric\Starwars\Client` (demo) |
 
 Fusio core also ships generic connections: SQL (`Doctrine\DBAL\Connection`), HTTP (`GuzzleHttp\Client`), MongoDB, Elasticsearch, Redis, SMTP, etc. Use HTTP for providers without an SDK Fabric client.
+
+Known SDK problems (SDK Fabric packages, `sdkfabric/*` v0.1.0): `sdkfabric/twilio` has a syntax error in
+`src/Client.php` (stray `}}`) and `sdkfabric/slack` fails to load `BotProfileIcons.php` (the property `$image` is
+declared three times). Slack actions only work with a fixed SDK release, and no Twilio action exists until the
+SDK is fixed, because PHPStan cannot analyse it.
 
 Known adapter state (as of writing): `Slack` and `Twilio` classes exist but are not registered in the adapter's
 `resources/container.php`, and `Slack` still uses Twitter's OAuth URLs. Fix these in the adapter, not in actions.
@@ -133,11 +143,20 @@ every action and publishes them, making them installable from the marketplace.
 - Add a `/** @var Client $client */` docblock above `getConnection()` so PHPStan knows the type.
 - Keep the Apache-2.0 spirit: no secrets, no external side effects at load time.
 
+## Existing actions
+
+`Slack-PostMessage`, `Discord-CreateMessage`, `Notion-CreatePage`, `Airtable-CreateRecord`,
+`OpenAI-CreateCompletion`, `Twitter-CreateTweet` use SDK Fabric connections. `SQL-InsertRow`, `BulkInsert`,
+`PHPSQLSelectTable`, `SimpleTableUpdate` are generic SQL demos.
+
 ## Verifying changes
 
 - `vendor/bin/phpstan analyse` (level 6) must pass. Provider SDK packages must be installed for it to resolve types;
   if a needed `sdkfabric/*` package is missing from `composer.json`, add it to `require-dev`.
 - `php -l actions/<File>.php` for a quick syntax check.
+- PHPStan does not execute SDK code. To test behaviour, run the closure with a stub `ConnectorInterface` returning a
+  real SDK client whose Guzzle client (`ClientAbstract::$httpClient`, protected, set via reflection) uses a
+  `MockHandler`. Check the outgoing request body and the action response for the success, validation and error paths.
 
 ## Creating a new action
 
