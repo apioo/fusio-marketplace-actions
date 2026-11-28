@@ -23,7 +23,12 @@ selects in the action config. Read `CLAUDE.md` first for the action format and c
    If not, add `"sdkfabric/<provider>": "<version from the adapter's composer.json>"` to `require-dev` in
    `composer.json` and run `composer update sdkfabric/<provider>`.
 5. **Write the file** using the template below, starting with the summary/description docblock (see below).
-6. **Verify**: `php -l actions/<File>.php` and `vendor/bin/phpstan analyse`. Fix all errors. Report if you could not run them.
+6. **Verify**: `php -l actions/<File>.php` and `vendor/bin/phpstan analyse` (run `vendor/bin/phpstan clear-result-cache`
+   first if a freshly installed package is reported as unknown). Fix all errors. Then run the action with a stub
+   connector and a Guzzle `MockHandler` on the SDK client (see `CLAUDE.md`, "Verifying changes") and check the
+   outgoing request plus the success, validation and API error paths. PHPStan alone does not catch SDK classes
+   which fail to load. If the SDK itself is broken, do not work around it in the action: remove the action and report
+   the SDK bug.
 7. **Summarize** for the user: file name, connection type needed, config fields, expected request payload, response shape.
 
 ## Template
@@ -115,6 +120,7 @@ The docblock must directly follow `<?php`. It becomes the marketplace listing:
 
 - Returns a closure with exactly the six standard parameters, in order.
 - Connection chosen via `#[Connection]`, never hardcoded.
+- Each attribute class used at most once (`#[Input]` is not repeatable); combine or move extra values to the payload.
 - Config via attributes (`Input`, `Select`, `TextArea`, `Checkbox`), read with `$context->getConfig()?->get(...)`.
 - Runtime data via `$request->getPayload()` / `getArguments()`; validate, return `badRequest` on bad input.
 - SDK/network failures caught, logged, returned through `$response`; no secrets in logs or responses.
