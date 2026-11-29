@@ -8,6 +8,7 @@ use Fusio\Marketplace\MarketplaceActionUpdate;
 use Fusio\Marketplace\MarketplaceMessageException;
 use Fusio\Marketplace\Passthru;
 use Sdkgen\Client\Exception\ClientException;
+use Sdkgen\Client\TokenStore\MemoryTokenStore;
 
 require_once __DIR__ . '/vendor/autoload.php';
 
@@ -17,7 +18,8 @@ if (empty($clientId) || empty($clientSecret)) {
     throw new RuntimeException('No client id/secret provided');
 }
 
-$client = Client::build($clientId, $clientSecret);
+$tokenStore = new MemoryTokenStore();
+$client = Client::build($clientId, $clientSecret, $tokenStore);
 
 // The version is provided by the git tag (i.e. v1.2.0), a leading "v" is removed. Only if a version is provided the
 // actions are published, otherwise the code is only created/updated
