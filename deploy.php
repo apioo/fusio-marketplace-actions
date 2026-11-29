@@ -24,87 +24,95 @@ if ($version !== '' && !preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/', $versi
     throw new RuntimeException('Provided version "' . $version . '" is not a valid semantic version');
 }
 
-$actions = scandir(__DIR__ . '/actions');
-foreach ($actions as $action) {
-    if ($action[0] === '.') {
-        continue;
-    }
+$messages = deployActions($client, $version);
+foreach ($messages as $message) {
+    echo $message . "\n";
+}
 
-    $actionFile = __DIR__ . '/actions/' . $action;
-    if (!is_file($actionFile)) {
-        continue;
-    }
-
-    $fileExtension = pathinfo($actionFile, PATHINFO_EXTENSION);
-    if ($fileExtension !== 'php') {
-        continue;
-    }
-
-    $name = pathinfo($actionFile, PATHINFO_FILENAME);
-    $code = file_get_contents($actionFile);
-
-    $meta = parseActionMeta($code);
-    if ($meta === null) {
-        echo '[ERROR] ' . $name . ': Action file must start with a docblock containing a summary (first line) and optional description' . "
-";
-        continue;
-    }
-    [$summary, $description] = $meta;
-
-    try {
-        $existing = $client->marketplace()->my()->action()->get($name);
-    } catch (MarketplaceMessageException $e) {
-        $existing = null;
-    }
-
-    try {
-        if ($existing instanceof MarketplaceAction) {
-            $update = new MarketplaceActionUpdate();
-            $update->setName($name);
-            if ($version !== '') {
-                $update->setVersion($version);
-            }
-            $update->setSummary($summary);
-            $update->setDescription($description);
-            $update->setClass('Fusio.Adapter.Worker.Action.WorkerPHPLocal');
-            $update->setConfig(MarketplaceActionConfig::fromArray(['code' => $code]));
-
-            $message = $client->marketplace()->my()->action()->update($existing->getId(), $update);
-        } else {
-            $create = new MarketplaceActionCreate();
-            $create->setName($name);
-            $create->setVersion($version !== '' ? $version : '0.1.0');
-            $create->setIcon(getRandomIcon());
-            $create->setSummary($summary);
-            $create->setDescription($description);
-            $create->setCost(0);
-            $create->setClass('Fusio.Adapter.Worker.Action.WorkerPHPLocal');
-            $create->setConfig(MarketplaceActionConfig::fromArray(['code' => $code]));
-
-            $message = $client->marketplace()->my()->action()->create($create);
+function deployActions(Client $client, string $version): Generator
+{
+    $actions = scandir(__DIR__ . '/actions');
+    foreach ($actions as $action) {
+        if ($action[0] === '.') {
+            continue;
         }
-    } catch (MarketplaceMessageException|ClientException $e) {
-        echo '[ERROR] ' . $e->getMessage() . "\n";
-        continue;
-    }
 
-    if (!$message->getSuccess()) {
-        echo '[ERROR] ' . $message->getMessage() . "\n";
-        continue;
-    } else {
-        echo '[SUCCESS] ' . $message->getMessage() . "\n";
-    }
+        $actionFile = __DIR__ . '/actions/' . $action;
+        if (!is_file($actionFile)) {
+            continue;
+        }
 
-    // Without a version (no git tag) we only store the code, publishing moves the action to the live stage
-    if ($version === '') {
-        continue;
-    }
+        $fileExtension = pathinfo($actionFile, PATHINFO_EXTENSION);
+        if ($fileExtension !== 'php') {
+            continue;
+        }
 
-    $message = $client->marketplace()->my()->action()->publish($message->getId(), new Passthru());
-    if ($message->getSuccess()) {
-        echo '[SUCCESS] ' . $message->getMessage() . "\n";
-    } else {
-        echo '[ERROR] ' . $message->getMessage() . "\n";
+        $name = pathinfo($actionFile, PATHINFO_FILENAME);
+        $code = file_get_contents($actionFile);
+
+        $meta = parseActionMeta($code);
+        if ($meta === null) {
+            yield '[ERROR] ' . $name . ': Action file must start with a docblock containing a summary (first line) and optional description';
+            continue;
+        }
+
+        [$summary, $description] = $meta;
+
+        try {
+            $existing = $client->marketplace()->my()->action()->get($name);
+        } catch (MarketplaceMessageException) {
+            $existing = null;
+        }
+
+        try {
+            if ($existing instanceof MarketplaceAction) {
+                $update = new MarketplaceActionUpdate();
+                $update->setName($name);
+                if ($version !== '') {
+                    $update->setVersion($version);
+                }
+                $update->setSummary($summary);
+                $update->setDescription($description);
+                $update->setClass('Fusio.Adapter.Worker.Action.WorkerPHPLocal');
+                $update->setConfig(MarketplaceActionConfig::fromArray(['code' => $code]));
+
+                $message = $client->marketplace()->my()->action()->update($existing->getId(), $update);
+            } else {
+                $create = new MarketplaceActionCreate();
+                $create->setName($name);
+                $create->setVersion($version !== '' ? $version : '0.1.0');
+                $create->setIcon(getRandomIcon());
+                $create->setSummary($summary);
+                $create->setDescription($description);
+                $create->setCost(0);
+                $create->setClass('Fusio.Adapter.Worker.Action.WorkerPHPLocal');
+                $create->setConfig(MarketplaceActionConfig::fromArray(['code' => $code]));
+
+                $message = $client->marketplace()->my()->action()->create($create);
+            }
+        } catch (MarketplaceMessageException|ClientException $e) {
+            yield '[ERROR] ' . $e->getMessage();
+            continue;
+        }
+
+        if (!$message->getSuccess()) {
+            yield '[ERROR] ' . $message->getMessage();
+            continue;
+        } else {
+            yield '[SUCCESS] ' . $message->getMessage();
+        }
+
+        // Without a version (no git tag) we only store the code, publishing moves the action to the live stage
+        if ($version === '') {
+            continue;
+        }
+
+        $message = $client->marketplace()->my()->action()->publish($message->getId(), new Passthru());
+        if ($message->getSuccess()) {
+            yield '[SUCCESS] ' . $message->getMessage();
+        } else {
+            yield '[ERROR] ' . $message->getMessage();
+        }
     }
 }
 
