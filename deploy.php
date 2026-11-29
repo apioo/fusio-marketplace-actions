@@ -58,6 +58,8 @@ function deployActions(Client $client, string $version): Generator
             continue;
         }
 
+        yield '[INFO] Deploy action ' . $name;
+
         [$summary, $description] = $meta;
 
         try {
