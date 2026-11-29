@@ -82,7 +82,7 @@ function deployActions(Client $client, string $version): Generator
                 $update->setClass('Fusio.Adapter.Worker.Action.WorkerPHPLocal');
                 $update->setConfig(MarketplaceActionConfig::fromArray(['code' => $code]));
 
-                $message = $client->marketplace()->my()->action()->update($existing->getId(), $update);
+                $message = $client->marketplace()->my()->action()->update('' . $existing->getId(), $update);
             } else {
                 $create = new MarketplaceActionCreate();
                 $create->setName($name);
