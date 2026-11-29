@@ -9,6 +9,8 @@ use Fusio\Marketplace\MarketplaceMessageException;
 use Fusio\Marketplace\Passthru;
 use Sdkgen\Client\Exception\ClientException;
 
+require_once __DIR__ . '/vendor/autoload.php';
+
 $clientId = getenv('MARKETPLACE_CLIENT_ID');
 $clientSecret = getenv('MARKETPLACE_CLIENT_SECRET');
 if (empty($clientId) || empty($clientSecret)) {
