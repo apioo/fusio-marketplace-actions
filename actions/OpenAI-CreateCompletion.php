@@ -49,8 +49,10 @@ function(ExecuteRequest $request, ExecuteContext $context, ConnectorInterface $c
         $model = 'gpt-4o-mini';
     }
 
-    /** @var Client $client */
     $client = $connector->getConnection($connectionId);
+    if (!$client instanceof Client) {
+        throw new ConfigurationException('The configured connection is not a OpenAI connection, please select a SDK-OpenAI connection');
+    }
 
     $prompt = $request->getPayload()->prompt ?? null;
     if (empty($prompt)) {

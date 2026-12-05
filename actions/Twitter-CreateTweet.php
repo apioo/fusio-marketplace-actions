@@ -34,8 +34,10 @@ function(ExecuteRequest $request, ExecuteContext $context, ConnectorInterface $c
         throw new ConfigurationException('Missing connection');
     }
 
-    /** @var Client $client */
     $client = $connector->getConnection($connectionId);
+    if (!$client instanceof Client) {
+        throw new ConfigurationException('The configured connection is not a Twitter connection, please select a SDK-Twitter connection');
+    }
 
     $text = $request->getPayload()->text ?? null;
     if (empty($text)) {

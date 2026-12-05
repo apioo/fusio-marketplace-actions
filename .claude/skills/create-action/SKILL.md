@@ -75,8 +75,10 @@ function(ExecuteRequest $request, ExecuteContext $context, ConnectorInterface $c
         throw new ConfigurationException('Missing connection');
     }
 
-    /** @var Client $client */
     $client = $connector->getConnection($connectionId);
+    if (!$client instanceof Client) {
+        throw new ConfigurationException('The configured connection is not a Slack connection, please select a SDK-Slack connection');
+    }
 
     $payload = $request->getPayload();
     $text = $payload->text ?? null;

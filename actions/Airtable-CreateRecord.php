@@ -48,8 +48,10 @@ function(ExecuteRequest $request, ExecuteContext $context, ConnectorInterface $c
 
     [$baseId, $table] = explode('/', $tableConfig, 2);
 
-    /** @var Client $client */
     $client = $connector->getConnection($connectionId);
+    if (!$client instanceof Client) {
+        throw new ConfigurationException('The configured connection is not a Airtable connection, please select a SDK-Airtable connection');
+    }
 
     $fields = $request->getPayload()->fields ?? null;
     if (!is_object($fields) && !is_array($fields)) {

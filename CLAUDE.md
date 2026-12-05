@@ -140,7 +140,9 @@ every action and publishes them, making them installable from the marketplace.
 - Use only the `$response` helpers; return JSON bodies like `{"success": true, ...}`.
 - Do not declare top-level named functions with generic names (they share a global namespace when loaded); prefer
   inline closures or well-prefixed names.
-- Add a `/** @var Client $client */` docblock above `getConnection()` so PHPStan knows the type.
+- The user can select any connection, so check the client after `getConnection()` with
+  `if (!$client instanceof Client)` and throw a `Fusio\Engine\Exception\ConfigurationException` which names the
+  expected connection. This also gives PHPStan the type, no `@var` docblock is needed.
 - Keep the Apache-2.0 spirit: no secrets, no external side effects at load time.
 
 ## Existing actions

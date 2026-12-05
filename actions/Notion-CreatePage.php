@@ -48,8 +48,10 @@ function(ExecuteRequest $request, ExecuteContext $context, ConnectorInterface $c
         $titleProperty = 'Name';
     }
 
-    /** @var Client $client */
     $client = $connector->getConnection($connectionId);
+    if (!$client instanceof Client) {
+        throw new ConfigurationException('The configured connection is not a Notion connection, please select a SDK-Notion connection');
+    }
 
     $title = $request->getPayload()->title ?? null;
     if (empty($title)) {
